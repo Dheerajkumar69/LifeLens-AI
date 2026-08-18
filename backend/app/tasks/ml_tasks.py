@@ -184,7 +184,8 @@ async def _async_full_pipeline(user_id: str, entry_date_str: str):
             'distraction_7d_avg':    float(row.get('distraction_7d_avg', 0)),
             'is_anomaly':            feat_obj.is_anomaly or False,
             'anomaly_score':         feat_obj.anomaly_score or 0,
-            'primary_anomaly_feature': None,
+            'primary_anomaly_feature': feat_obj.primary_anomaly_feature,
+            'days_tracked':          len(df),
         }
 
         # ── Run Insight Engine ────────────────────────────────────────────

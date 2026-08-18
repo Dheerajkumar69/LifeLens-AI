@@ -1,4 +1,5 @@
-import { useDashboard, useLifeScoreHistory } from '../hooks/useDashboard'
+import { useDashboard } from '../hooks/useDashboard'
+import DailyInsightCard from '../components/dashboard/DailyInsightCard'
 import LifeScoreRing from '../components/dashboard/LifeScoreRing'
 import TrendChart from '../components/dashboard/TrendChart'
 import InsightFeed from '../components/dashboard/InsightFeed'
@@ -6,11 +7,12 @@ import PredictionCard from '../components/dashboard/PredictionCard'
 import ClusterRadar from '../components/dashboard/ClusterRadar'
 import AnomalyAlerts from '../components/dashboard/AnomalyAlerts'
 import CorrelationPanel from '../components/dashboard/CorrelationPanel'
-import { TrendingUp, Calendar, Brain, Loader2 } from 'lucide-react'
+import { TrendingUp, Calendar, Brain, Loader2, ChevronDown } from 'lucide-react'
+import { useState } from 'react'
 
 export default function DashboardPage() {
   const { data: dashboard, isLoading, error } = useDashboard()
-  const { data: history } = useLifeScoreHistory(30)
+  const [showAllInsights, setShowAllInsights] = useState(false)
 
   if (isLoading) {
     return (
@@ -32,10 +34,11 @@ export default function DashboardPage() {
   }
 
   const hasData  = dashboard && dashboard.days_tracked > 0
-  const trendData = (history || dashboard?.trend_data || []) as Array<{
+  const trendData = (dashboard?.trend_data || []) as Array<{
     date: string; life_score: number; sleep_score: number; productivity_score: number
   }>
   const hasML    = dashboard?.is_data_sufficient_for_ml ?? false
+  const dailySummary = dashboard?.daily_summary ?? null
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -66,6 +69,9 @@ export default function DashboardPage() {
         </div>
       ) : (
         <>
+          {/* ── Row 0: Daily Insight Card (PRIORITY #1) ───────────── */}
+          <DailyInsightCard summary={dailySummary} isLoading={isLoading} />
+
           {/* ── Row 1: Life Score Ring + Component Breakdown ─────── */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Life Score Ring */}
@@ -131,15 +137,28 @@ export default function DashboardPage() {
 
           {/* ── Row 3: Insights + Prediction ─────────────────────── */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Today's Insights */}
+            {/* Today's Prediction */}
+            <PredictionCard />
+
+            {/* All Insights (collapsible) */}
             {(dashboard?.top_insights?.length ?? 0) > 0 && (
               <div className="glass-card p-6">
-                <h3 className="text-sm font-medium text-slate-400 mb-4">Today's Insights</h3>
-                <InsightFeed insights={dashboard!.top_insights} />
+                <button
+                  className="flex items-center justify-between w-full text-left mb-1"
+                  onClick={() => setShowAllInsights(v => !v)}
+                >
+                  <h3 className="text-sm font-medium text-slate-400">All Insights ({dashboard!.top_insights.length})</h3>
+                  <ChevronDown className={`w-4 h-4 text-slate-500 transition-transform duration-200 ${showAllInsights ? 'rotate-180' : ''}`} />
+                </button>
+                {showAllInsights && <InsightFeed insights={dashboard!.top_insights} />}
+                {!showAllInsights && (
+                  <p className="text-xs text-slate-600 mt-2">
+                    {dashboard!.top_insights[0]?.title}
+                    {dashboard!.top_insights.length > 1 && ` + ${dashboard!.top_insights.length - 1} more`}
+                  </p>
+                )}
               </div>
             )}
-            {/* Tomorrow's Prediction */}
-            <PredictionCard />
           </div>
 
           {/* ── Row 4: ML Intelligence (Phase 2) ─────────────────── */}

@@ -43,7 +43,16 @@ def analyse_correlations(df: pd.DataFrame) -> list[dict]:
         if len(pair_df) < MIN_DATA_FOR_CORRELATION:
             continue
 
-        r_val, p_val = pearsonr(pair_df[col_a], pair_df[col_b])
+        if pair_df[col_a].std() == 0 or pair_df[col_b].std() == 0:
+            continue
+
+        try:
+            r_val, p_val = pearsonr(pair_df[col_a], pair_df[col_b])
+        except Exception:
+            continue
+
+        if pd.isna(r_val) or pd.isna(p_val):
+            continue
 
         if abs(r_val) >= CORRELATION_THRESHOLD and p_val < SIGNIFICANCE_THRESHOLD:
             direction = "higher" if r_val > 0 else "lower"

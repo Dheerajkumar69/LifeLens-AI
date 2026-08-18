@@ -49,7 +49,7 @@ def train_anomaly_detector(df: pd.DataFrame, user_id: str) -> dict:
         n_estimators=100,
         contamination=contamination,
         random_state=42,
-        n_jobs=-1,
+        n_jobs=1,
     )
     model.fit(X_scaled)
 

@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from sqlalchemy import (
     Float, SmallInteger, Boolean, String, Date,
-    DateTime, ForeignKey, func
+    DateTime, ForeignKey, func, JSON
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -51,7 +51,9 @@ class EngineeredFeatures(Base):
     anomaly_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     is_anomaly: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # Rich anomaly detail — populated by detect_anomaly() in ml_tasks.py
-    anomaly_details: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    anomaly_details: Mapped[dict | None] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
     primary_anomaly_feature: Mapped[str | None] = mapped_column(String(60), nullable=True)
     predicted_productivity: Mapped[float | None] = mapped_column(Float, nullable=True)
     pred_confidence_lower: Mapped[float | None] = mapped_column(Float, nullable=True)

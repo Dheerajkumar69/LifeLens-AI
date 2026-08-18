@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import String, Boolean, DateTime, func
+from sqlalchemy import String, Boolean, DateTime, Integer, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
@@ -12,6 +12,8 @@ class User(Base):
 
     NOTE: get_current_user returns the user_id as `str` (UUID string).
     Callers needing the full User object must call get_user_by_id(db, user_id).
+
+    token_version: incremented on every password change so old JWTs are invalidated.
     """
     __tablename__ = "users"
 
@@ -28,6 +30,10 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     timezone: Mapped[str] = mapped_column(
         String(50), nullable=False, default="UTC"
+    )
+    # P7: Token version — incremented on password change to invalidate old JWTs
+    token_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

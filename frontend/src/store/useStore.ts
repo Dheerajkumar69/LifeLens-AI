@@ -20,15 +20,17 @@ interface AppState {
   logout: () => void
 }
 
+const defaultDateRange = () => ({
+  start: subDays(new Date(), 30),
+  end: new Date(),
+})
+
 const useStore = create<AppState>()(
   persist(
     (set) => ({
       user: null,
       accessToken: null,
-      dateRange: {
-        start: subDays(new Date(), 30),
-        end: new Date(),
-      },
+      dateRange: defaultDateRange(),
       sidebarOpen: true,
       setUser: (user) => set({ user }),
       setToken: (accessToken) => set({ accessToken }),
@@ -38,6 +40,7 @@ const useStore = create<AppState>()(
     }),
     {
       name: 'lifelens-store',
+      // Only persist auth state — dateRange is session-specific
       partialize: (state) => ({
         user: state.user,
         accessToken: state.accessToken,

@@ -12,4 +12,6 @@ from pathlib import Path
 #   - uvicorn (CWD = /app inside Docker)
 #   - celery worker (CWD = /app inside Docker)
 #   - pytest (CWD = /app/backend or wherever)
-MODELS_DIR: Path = Path(__file__).resolve().parents[3] / "models"
+MODELS_DIR: Path = Path(__file__).resolve().parents[2] / "models"
+MODELS_DIR.mkdir(parents=True, exist_ok=True)
+

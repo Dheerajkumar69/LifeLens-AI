@@ -12,10 +12,13 @@ from app.models.daily_entry import DailyEntry
 from app.models.insight import Insight
 from app.models.ml_model_metadata import MLModelMetadata
 from app.schemas.analytics import (
-    DashboardResponse, LifeScoreComponents, InsightResponse,
+    DashboardResponse, DailySummarySchema, LifeScoreComponents, InsightResponse,
     LifeScoreHistoryPoint, PredictionResponse, ClusterBreakdownResponse,
     AnomalyResponse, CorrelationResponse
 )
+from app.ml.insight_engine import generate_daily_summary, run_insight_engine
+from app.ml.feature_engineering import get_data_maturity, DataMaturity
+import pandas as pd
 from app.cache.redis_client import get_cached, set_cached, invalidate_user_cache
 from app.utils.security import get_current_user
 
@@ -44,28 +47,27 @@ async def get_dashboard(
     count_result = await db.execute(count_stmt)
     days_tracked = count_result.scalar() or 0
 
-    # Get today's features
-    feat_stmt = select(EngineeredFeatures).where(
-        and_(EngineeredFeatures.user_id == uid, EngineeredFeatures.date == today)
+    # Single consolidated query for recent features (covers today, yesterday, and 30d trend)
+    feat_stmt = (
+        select(EngineeredFeatures)
+        .where(EngineeredFeatures.user_id == uid)
+        .order_by(EngineeredFeatures.date.desc())
+        .limit(31)
     )
     feat_result = await db.execute(feat_stmt)
-    today_features = feat_result.scalar_one_or_none()
+    recent_features = list(feat_result.scalars().all())
 
-    # Get yesterday's features for comparison
-    yesterday = today - timedelta(days=1)
-    yest_stmt = select(EngineeredFeatures).where(
-        and_(EngineeredFeatures.user_id == uid, EngineeredFeatures.date == yesterday)
-    )
-    yest_result = await db.execute(yest_stmt)
-    yest_features = yest_result.scalar_one_or_none()
+    today_features = recent_features[0] if recent_features else None
+    ref_date = today_features.date if today_features else today
+    yesterday = ref_date - timedelta(days=1)
+    yest_features = next((f for f in recent_features if f.date == yesterday), None)
 
     # Compute life score change
     life_score = today_features.life_score if today_features and today_features.life_score else 0
     yest_score = yest_features.life_score if yest_features and yest_features.life_score else life_score
     score_change = round(life_score - yest_score, 1)
 
-    # Get top 3 insights for today — CRITICAL first
-    # FIX: use explicit CASE ordering, not .desc() on enum (lexicographic, not severity order)
+    # Get top insights for most recent available date — CRITICAL first
     from sqlalchemy import case
     severity_order = case(
         {"CRITICAL": 0, "WARNING": 1, "INFO": 2},
@@ -73,11 +75,12 @@ async def get_dashboard(
     )
     insight_stmt = (
         select(Insight)
-        .where(and_(Insight.user_id == uid, Insight.date == today))
+        .where(and_(Insight.user_id == uid, Insight.date == ref_date))
         .order_by(severity_order.asc())
-        .limit(3)
+        .limit(5)
     )
     insight_result = await db.execute(insight_stmt)
+    raw_insights = insight_result.scalars().all()
     top_insights = [
         {
             "id": str(i.id),
@@ -86,20 +89,10 @@ async def get_dashboard(
             "severity": i.severity.value if hasattr(i.severity, 'value') else i.severity,
             "insight_type": i.insight_type.value if hasattr(i.insight_type, 'value') else i.insight_type,
         }
-        for i in insight_result.scalars().all()
+        for i in raw_insights
     ]
 
-    # Get 30-day trend data
-    trend_start = today - timedelta(days=30)
-    trend_stmt = (
-        select(EngineeredFeatures)
-        .where(and_(
-            EngineeredFeatures.user_id == uid,
-            EngineeredFeatures.date >= trend_start,
-        ))
-        .order_by(EngineeredFeatures.date.asc())
-    )
-    trend_result = await db.execute(trend_stmt)
+    # 30-day trend data from consolidated query (chronological order)
     trend_data = [
         {
             "date": str(f.date),
@@ -107,8 +100,65 @@ async def get_dashboard(
             "sleep_score": f.sleep_score or 0,
             "productivity_score": f.productivity_score or 0,
         }
-        for f in trend_result.scalars().all()
+        for f in reversed(recent_features[:30])
     ]
+
+    # ── Generate structured daily summary (What/Why/Action) ──────────────────
+    daily_summary_obj = None
+    if today_features:
+        try:
+            # Reconstruct insight_data for summary generation
+            insight_data_for_summary = {
+                'sleep_score':        float(today_features.sleep_score or 0),
+                'sleep_7d_avg':       float(today_features.sleep_7d_avg or 8),
+                'sleep_7d_std':       float(today_features.sleep_7d_std or 0),
+                'steps_7d_avg':       float(today_features.steps_7d_avg or 8000),
+                'productivity_score': float(today_features.productivity_score or 0),
+                'productivity_7d_avg':float(today_features.productivity_7d_avg or 50),
+                'spend_ratio':        float(today_features.spend_ratio or 1.0),
+                'mood_score_lag1':    today_features.mood_score_lag1,
+                'distraction_level':  float(today_features.distraction_level or 0),
+                'distraction_7d_avg': float(today_features.distraction_7d_avg or 0),
+                'is_anomaly':         bool(today_features.is_anomaly),
+                'anomaly_score':      float(today_features.anomaly_score or 0),
+                'primary_anomaly_feature': today_features.primary_anomaly_feature,
+                'days_tracked':       days_tracked,
+                'data_maturity':      'rule_based',
+            }
+            from app.ml.insight_engine import InsightResult
+            from app.ml.insight_engine import Severity, InsightType
+            insight_results = [
+                InsightResult(
+                    severity=Severity(i['severity']),
+                    insight_type=InsightType(i['insight_type']),
+                    title=i['title'],
+                    message=i['message'],
+                )
+                for i in top_insights
+                if i.get('severity') and i.get('insight_type')
+            ]
+            summary = generate_daily_summary(insight_results, insight_data_for_summary)
+            daily_summary_obj = DailySummarySchema(
+                what=summary.what,
+                why=summary.why,
+                action=summary.action,
+                severity=summary.severity.value,
+                insight_type=summary.insight_type.value,
+                title=summary.title,
+            )
+        except Exception as e:
+            import logging
+            logging.getLogger(__name__).warning(f"Daily summary generation failed: {e}")
+
+    # ── Data maturity tier ──────────────────────────────────────────────────
+    try:
+        maturity = get_data_maturity(days_tracked)
+        data_maturity_val    = maturity.value
+        data_maturity_label  = maturity.label
+        days_until_next_tier = maturity.days_needed_for_next
+    except Exception:
+        data_maturity_val = data_maturity_label = None
+        days_until_next_tier = None
 
     components = LifeScoreComponents(
         sleep=today_features.life_score_sleep if today_features and today_features.life_score_sleep else 0,
@@ -127,7 +177,11 @@ async def get_dashboard(
         top_insights=top_insights,
         trend_data=trend_data,
         days_tracked=days_tracked,
-        is_data_sufficient_for_ml=days_tracked >= 14,
+        is_data_sufficient_for_ml=days_tracked >= 7,
+        daily_summary=daily_summary_obj,
+        data_maturity=data_maturity_val,
+        data_maturity_label=data_maturity_label,
+        days_until_next_tier=days_until_next_tier,
     )
 
     # Cache for 1 hour
@@ -195,7 +249,12 @@ async def get_insights(
     if severity:
         stmt = stmt.where(Insight.severity == severity)
 
-    stmt = stmt.order_by(Insight.severity.desc(), Insight.created_at.desc()).limit(50)
+    from sqlalchemy import case
+    severity_order = case(
+        {"CRITICAL": 0, "WARNING": 1, "INFO": 2},
+        value=Insight.severity,
+    )
+    stmt = stmt.order_by(severity_order.asc(), Insight.created_at.desc()).limit(50)
     result = await db.execute(stmt)
     insights = result.scalars().all()
 
@@ -226,7 +285,7 @@ async def get_prediction(
     if cached:
         return PredictionResponse(**cached)
 
-    # Prediction data comes from the ML pipeline - return None if not yet computed
+    # Prediction data comes from the ML pipeline — fall back to most recent available
     uid = uuid.UUID(user_id)
     today = date.today()
 
@@ -235,6 +294,20 @@ async def get_prediction(
     )
     result = await db.execute(stmt)
     features = result.scalar_one_or_none()
+
+    # No entry today — try most recent row that has a prediction
+    if not features or features.predicted_productivity is None:
+        fallback_stmt = (
+            select(EngineeredFeatures)
+            .where(and_(
+                EngineeredFeatures.user_id == uid,
+                EngineeredFeatures.predicted_productivity.isnot(None),
+            ))
+            .order_by(EngineeredFeatures.date.desc())
+            .limit(1)
+        )
+        fallback_result = await db.execute(fallback_stmt)
+        features = fallback_result.scalar_one_or_none()
 
     if not features or features.predicted_productivity is None:
         return None
@@ -412,22 +485,25 @@ async def get_correlations(
     if len(entries) < 30:
         return []
 
-    records = [
-        {
-            'sleep_hours':       float(e.sleep_hours),
-            'screen_time_hours': float(e.screen_time_hours),
-            'steps':             e.steps,
-            'deep_work_hours':   float(e.deep_work_hours),
-            'daily_spend':       float(e.daily_spend),
-            'mood_score':        e.mood_score,
-            # FIX: do NOT include productivity_score — it would be all-None and crash pearsonr
-            # Correlation analysis only uses raw entry columns it can see
-        }
-        for e in entries
-    ]
-    df = pd.DataFrame(records)
-    # Drop any column that is entirely null before running correlation
-    df = df.dropna(axis=1, how='all')
+    # Vectorized column dictionary conversion
+    records = {
+        'user_id':           [str(e.user_id) for e in entries],
+        'date':              [e.date for e in entries],
+        'sleep_hours':       [float(e.sleep_hours) for e in entries],
+        'sleep_quality':     [int(e.sleep_quality) for e in entries],
+        'screen_time_hours': [float(e.screen_time_hours) for e in entries],
+        'steps':             [int(e.steps) for e in entries],
+        'deep_work_hours':   [float(e.deep_work_hours) for e in entries],
+        'daily_spend':       [float(e.daily_spend) for e in entries],
+        'mood_score':        [e.mood_score for e in entries],
+        'energy_level':      [e.energy_level for e in entries],
+        'social_media_hours':[float(e.social_media_hours) if e.social_media_hours is not None else None for e in entries],
+        'active_minutes':    [e.active_minutes for e in entries],
+        'tasks_completed':   [e.tasks_completed for e in entries],
+    }
+    raw_df = pd.DataFrame(records)
+    from app.ml.feature_engineering import engineer_features
+    df = engineer_features(raw_df)
 
     findings = analyse_correlations(df)
     response = [

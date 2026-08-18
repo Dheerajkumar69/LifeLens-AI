@@ -13,4 +13,26 @@ export default defineConfig({
     port: 5173,
     host: true,
   },
+  build: {
+    target: 'es2022',
+    cssCodeSplit: true,
+    minify: 'esbuild',
+    sourcemap: false,
+    reportCompressedSize: true,
+    // Split heavy vendor libraries into separate cacheable chunks
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+          'vendor-query': ['@tanstack/react-query'],
+          'vendor-charts': ['recharts'],
+          'vendor-forms': ['react-hook-form', '@hookform/resolvers', 'zod'],
+          'vendor-date': ['date-fns'],
+          'vendor-icons': ['lucide-react'],
+          'vendor-state': ['zustand'],
+        },
+      },
+    },
+    chunkSizeWarningLimit: 600,
+  },
 })

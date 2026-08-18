@@ -10,16 +10,32 @@ class LifeScoreComponents(BaseModel):
     mood_adjustment: float
 
 
+class DailySummarySchema(BaseModel):
+    """Structured What/Why/Action daily insight card."""
+    what:         str
+    why:          str
+    action:       str
+    severity:     str
+    insight_type: str
+    title:        str
+
+
 class DashboardResponse(BaseModel):
     today_date: str
     life_score: float
     life_score_components: LifeScoreComponents
     life_score_change_from_yesterday: float
     cluster_label: Optional[str] = None
-    top_insights: list[dict]       # max 3, sorted by severity
+    top_insights: list[dict]       # max 5, sorted by severity
     trend_data: list[dict]         # 30-day [{date, life_score, sleep_score, productivity_score}]
     days_tracked: int
-    is_data_sufficient_for_ml: bool  # True if >= 14 days
+    is_data_sufficient_for_ml: bool
+    # Structured daily summary (What/Why/Action)
+    daily_summary: Optional[DailySummarySchema] = None
+    # Data maturity tier info for frontend progress display
+    data_maturity:        Optional[str] = None   # e.g. "rule_based" | "trends" | "full_ml"
+    data_maturity_label:  Optional[str] = None   # human-readable label
+    days_until_next_tier: Optional[int] = None   # how many more days to next tier
 
 
 class PredictionResponse(BaseModel):

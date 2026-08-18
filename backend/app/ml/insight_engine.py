@@ -57,7 +57,7 @@ def _v(data: dict, key: str, default=None):
 
 def _rule_chronic_sleep_debt(d: dict) -> Optional[InsightResult]:
     # Needs ≥7 days for the 7d rolling average to be meaningful
-    if _v(d, 'days_tracked', 0) < 7:
+    if _v(d, 'days_tracked', 7) < 7:
         return None
     avg = _v(d, 'sleep_7d_avg', 8)
     if avg < 5.5:
@@ -82,7 +82,7 @@ def _rule_chronic_sleep_debt(d: dict) -> Optional[InsightResult]:
 
 def _rule_inconsistent_sleep(d: dict) -> Optional[InsightResult]:
     # Needs ≥7 days for std to be meaningful
-    if _v(d, 'days_tracked', 0) < 7:
+    if _v(d, 'days_tracked', 7) < 7:
         return None
     std = _v(d, 'sleep_7d_std', 0)
     if std > 2.0:
@@ -171,7 +171,7 @@ def _rule_sedentary_day(d: dict) -> Optional[InsightResult]:
 
 def _rule_steps_below_trend(d: dict) -> Optional[InsightResult]:
     # Needs ≥7 days for 7d average to be meaningful
-    if _v(d, 'days_tracked', 0) < 7:
+    if _v(d, 'days_tracked', 7) < 7:
         return None
     steps   = _v(d, 'steps', None)
     avg_7d  = _v(d, 'steps_7d_avg', None)
@@ -204,7 +204,7 @@ def _rule_no_deep_work(d: dict) -> Optional[InsightResult]:
 
 def _rule_productivity_below_trend(d: dict) -> Optional[InsightResult]:
     # Needs ≥7 days for 7d average to be meaningful
-    if _v(d, 'days_tracked', 0) < 7:
+    if _v(d, 'days_tracked', 7) < 7:
         return None
     prod     = _v(d, 'productivity_score', None)
     avg_7d   = _v(d, 'productivity_7d_avg', None)
@@ -420,3 +420,148 @@ def run_insight_engine(data: dict) -> list[InsightResult]:
 
     insights.sort(key=lambda x: SEVERITY_ORDER[x.severity])
     return insights
+
+
+# ---------------------------------------------------------------------------
+# Structured Daily Summary (What / Why / Action)
+# ---------------------------------------------------------------------------
+
+@dataclass
+class DailySummary:
+    """Structured 3-part daily insight card for the primary insight."""
+    what:         str
+    why:          str
+    action:       str
+    severity:     Severity
+    insight_type: InsightType
+    title:        str
+
+
+def _insight_to_summary(insight: InsightResult, data: dict) -> DailySummary:
+    """
+    Convert the top InsightResult into a structured What/Why/Action summary.
+    Matches known titles to curated copy; falls back to a generic split for unknowns.
+    """
+    title  = insight.title
+    d      = data
+
+    SUMMARIES: dict[str, tuple[str, str, str]] = {
+        "Chronic Sleep Deprivation Detected": (
+            f"You averaged {_v(d,'sleep_7d_avg',0):.1f}h sleep this week",
+            "Chronic sleep debt impairs memory consolidation, immune function, and mood regulation",
+            "Set a hard bedtime 30 min earlier tonight and protect it for 7 days",
+        ),
+        "Below-Optimal Sleep Average": (
+            f"Your 7-day sleep average is {_v(d,'sleep_7d_avg',0):.1f}h",
+            "Even 30 extra minutes per night measurably improves alertness and cognitive performance",
+            "Dim your screens at 10 PM and aim to be in bed by 11 PM tonight",
+        ),
+        "Irregular Sleep Schedule Detected": (
+            f"Your sleep duration varied by ±{_v(d,'sleep_7d_std',0):.1f}h this week",
+            "Sleep irregularity disrupts your circadian rhythm, reducing restorative deep sleep",
+            "Pick one fixed wake-up time and keep it even on weekends this week",
+        ),
+        "Screen Time Exceeds Deep Work": (
+            f"You spent {_v(d,'screen_time_hours',0):.1f}h on screens vs {_v(d,'deep_work_hours',0):.1f}h in focused work",
+            "Passive screen consumption competes directly with your focused output window",
+            "Block your first 2 hours tomorrow as phone-free deep work — no exceptions",
+        ),
+        "No Deep Work Today": (
+            "You logged zero focused work hours today",
+            "Deep work is the primary driver of meaningful output — shallow tasks don't compound",
+            "Schedule a 90-minute focus block as the first item in tomorrow's calendar",
+        ),
+        "Productivity Dropped Significantly": (
+            f"Your productivity ({_v(d,'productivity_score',0):.0f}) dropped {_v(d,'productivity_7d_avg',0)-_v(d,'productivity_score',0):.0f} points below your weekly average",
+            "Sharp single-day drops usually trace back to poor sleep or high distraction the night before",
+            "Check your sleep and screen time from last night — address the root cause, not the symptom",
+        ),
+        "Major Spending Spike Detected": (
+            f"Today's spend was {_v(d,'spend_ratio',1):.1f}× your 30-day average",
+            "Unplanned large expenses are the primary driver of financial stress and budget drift",
+            "Write down what drove today's spend — was it planned? If not, add a friction step before next purchase",
+        ),
+        "⚠️ Burnout Risk: Both Sleep & Productivity Declining": (
+            f"Sleep averaging {_v(d,'sleep_7d_avg',0):.1f}h and productivity at {_v(d,'productivity_7d_avg',0):.0f}/100 this week",
+            "Co-declining sleep and productivity is the clearest early signal of burnout",
+            "Take a genuine recovery day this week — no work, no screens after 8 PM, sleep priority",
+        ),
+        "Two Consecutive Low-Mood Days": (
+            f"Your mood was {_v(d,'mood_score_lag1',5)}/10 yesterday and {_v(d,'mood_score',5)}/10 today",
+            "Persistent low mood can indicate burnout, social isolation, or a disrupted routine",
+            "Reach out to someone today, take a 20-minute walk outside, and protect your sleep tonight",
+        ),
+        "Low Physical Activity": (
+            f"You took {_v(d,'steps',0):,} steps today — below your activity target",
+            "Physical activity directly boosts cognitive performance, mood, and sleep quality",
+            "Take a 15-minute walk after dinner tonight — it counts and compounds",
+        ),
+        "Extremely Sedentary Day": (
+            f"Only {_v(d,'steps',0):,} steps today",
+            "Prolonged inactivity raises cardiovascular risk and blunts cognitive clarity",
+            "Stand up right now and take a 10-minute walk — even one bout of movement helps",
+        ),
+        "🏆 Exceptional Day": (
+            "You hit all your targets today — sleep, productivity, steps, and mood",
+            "Your best days have a pattern: they're replicable, not random",
+            "Write down what made today work so you can replicate it tomorrow",
+        ),
+        "🔥 Productive Streak": (
+            f"Productivity at {_v(d,'productivity_score',0):.0f} today with a {_v(d,'productivity_7d_avg',0):.0f} weekly average",
+            "Streaks compound — each consistent day makes the next one easier",
+            "Protect your focus blocks tomorrow and don't break the chain",
+        ),
+    }
+
+    if title in SUMMARIES:
+        what, why, action = SUMMARIES[title]
+    else:
+        # Generic fallback: use the insight message split as what+why, derive action
+        what   = insight.title
+        why    = insight.message[:120] + ("…" if len(insight.message) > 120 else "")
+        action = "Review this pattern and make one small change tomorrow"
+
+    return DailySummary(
+        what=what, why=why, action=action,
+        severity=insight.severity,
+        insight_type=insight.insight_type,
+        title=title,
+    )
+
+
+def _default_summary(data: dict) -> DailySummary:
+    """Return an encouraging summary when no insight rules fire."""
+    score = _v(data, 'productivity_score', 0)
+    if score >= 75:
+        return DailySummary(
+            what="Strong day — all your key metrics look healthy",
+            why="No warning signs detected. Consistent balanced days build long-term performance",
+            action="Keep the same routine tomorrow — consistency is the goal",
+            severity=Severity.INFO,
+            insight_type=InsightType.TREND,
+            title="All Clear",
+        )
+    return DailySummary(
+        what="Your metrics are within normal range today",
+        why="No critical patterns detected — keep logging to uncover your personal trends",
+        action="Log again tomorrow to build your data baseline",
+        severity=Severity.INFO,
+        insight_type=InsightType.TREND,
+        title="All Clear",
+    )
+
+
+def generate_daily_summary(insights: list[InsightResult], data: dict) -> DailySummary:
+    """
+    Generate a structured What/Why/Action daily summary from the top-priority insight.
+
+    Args:
+        insights: Output of run_insight_engine() — sorted CRITICAL→WARNING→INFO.
+        data:     The same insight_data dict passed to run_insight_engine().
+
+    Returns:
+        DailySummary with what, why, action fields ready for UI rendering.
+    """
+    if not insights:
+        return _default_summary(data)
+    return _insight_to_summary(insights[0], data)

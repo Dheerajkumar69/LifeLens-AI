@@ -21,7 +21,7 @@ async def register_user(db: AsyncSession, data: UserRegister) -> TokenResponse:
             detail="An account with this email already exists."
         )
 
-    # Create user
+    # Create user (token_version defaults to 0)
     user = User(
         email=data.email,
         password_hash=hash_password(data.password),
@@ -30,8 +30,8 @@ async def register_user(db: AsyncSession, data: UserRegister) -> TokenResponse:
     db.add(user)
     await db.flush()  # Get the generated ID
 
-    # Generate token
-    token = create_access_token(str(user.id))
+    # Generate token with version=0
+    token = create_access_token(str(user.id), token_version=user.token_version)
     return TokenResponse(access_token=token)
 
 
@@ -48,7 +48,8 @@ async def authenticate_user(db: AsyncSession, email: str, password: str) -> Toke
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = create_access_token(str(user.id))
+    # Embed current token_version so the JWT can be invalidated on password change (P7)
+    token = create_access_token(str(user.id), token_version=user.token_version)
     return TokenResponse(access_token=token)
 
 
@@ -73,7 +74,10 @@ async def change_password(
     current_password: str,
     new_password: str,
 ) -> None:
-    """Change a user's password. Raises 401 if current_password is wrong."""
+    """
+    Change a user's password and bump token_version (P7).
+    Bumping token_version immediately invalidates all existing JWTs for this user.
+    """
     user = await get_user_by_id(db, user_id)
 
     if not verify_password(current_password, user.password_hash):
@@ -89,3 +93,15 @@ async def change_password(
         )
 
     user.password_hash = hash_password(new_password)
+    # P7: Increment version to invalidate all existing sessions
+    user.token_version = (user.token_version or 0) + 1
+
+
+async def delete_user(db: AsyncSession, user_id: str) -> None:
+    """
+    Permanently delete a user account and all associated data (P1).
+    Cascade deletion handles: daily_entries, insights.
+    """
+    user = await get_user_by_id(db, user_id)
+    await db.delete(user)
+    await db.flush()

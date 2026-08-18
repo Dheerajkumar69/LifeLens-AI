@@ -30,9 +30,10 @@ export default function EntryPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle')
+  const [submitError, setSubmitError] = useState('')
   const [csvResult, setCsvResult] = useState<{ imported: number; errors: number } | null>(null)
 
-  const { register, handleSubmit, formState: { errors }, reset } = useForm<EntryForm>({
+  const { register, handleSubmit, formState: { errors } } = useForm<EntryForm>({
     resolver: zodResolver(entrySchema),
     defaultValues: {
       date: format(new Date(), 'yyyy-MM-dd'),
@@ -66,9 +67,18 @@ export default function EntryPage() {
         navigate('/')
       }, 1500)
     },
-    onError: () => {
+    onError: (err: unknown) => {
+      const axiosErr = err as { response?: { data?: { detail?: string } } }
+      const detail = axiosErr.response?.data?.detail
+      setSubmitError(
+        detail
+          ? detail.includes('already exists')
+            ? `${detail} Go to History to edit it.`
+            : detail
+          : 'Failed to save entry. Please try again.'
+      )
       setSubmitStatus('error')
-      setTimeout(() => setSubmitStatus('idle'), 3000)
+      setTimeout(() => setSubmitStatus('idle'), 5000)
     },
   })
 
@@ -103,7 +113,7 @@ export default function EntryPage() {
       )}
       {submitStatus === 'error' && (
         <div className="flex items-center gap-2 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300">
-          <AlertCircle className="w-5 h-5" /> Failed to save entry. Please try again.
+          <AlertCircle className="w-5 h-5 flex-shrink-0" /> {submitError}
         </div>
       )}
 

@@ -21,4 +21,14 @@ export const authApi = {
     const res = await client.get('/api/auth/me')
     return res.data
   },
+
+  forgotPassword: async (email: string): Promise<{ message: string; reset_token?: string }> => {
+    const res = await client.post('/api/auth/forgot-password', { email })
+    return res.data
+  },
+
+  resetPassword: async (token: string, new_password: string): Promise<{ message: string }> => {
+    const res = await client.post('/api/auth/reset-password', { token, new_password })
+    return res.data
+  },
 }

@@ -26,8 +26,14 @@ celery_app.conf.update(
     task_time_limit=180,
     worker_prefetch_multiplier=1,
     task_acks_late=True,
-    # Silence Celery 6 deprecation warning about broker retry on startup
-    broker_connection_retry_on_startup=True,
+    # Low-latency broker options so API dispatch never stalls HTTP requests
+    broker_transport_options={
+        "socket_timeout": 1.0,
+        "socket_connect_timeout": 0.5,
+        "max_retries": 1,
+    },
+    task_publish_retry=False,
+    broker_connection_retry_on_startup=False,
 )
 
 # Periodic beat schedule

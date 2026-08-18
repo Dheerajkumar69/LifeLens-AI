@@ -48,9 +48,9 @@ class DataMaturity(str, Enum):
         return thresholds[self.value]
 
 
-def get_data_maturity(df) -> DataMaturity:
-    """Return the DataMaturity tier based on the number of data rows."""
-    n = len(df)
+def get_data_maturity(data_or_count) -> DataMaturity:
+    """Return the DataMaturity tier based on number of days/data rows."""
+    n = data_or_count if isinstance(data_or_count, int) else len(data_or_count)
     if n < 7:   return DataMaturity.RULE_BASED_ONLY
     if n < 21:  return DataMaturity.TRENDS_ONLY
     if n < 30:  return DataMaturity.ANOMALY_READY
@@ -111,10 +111,10 @@ def compute_finance_score(daily_spend: float, spend_30d_avg: float) -> float:
     """
     At or below average → 100. Each 10% above average → -5 points. Floor at 0.
     """
-    if spend_30d_avg <= 0:
+    if spend_30d_avg <= 0 or daily_spend <= spend_30d_avg:
         return 100.0
     ratio = daily_spend / spend_30d_avg
-    return round(max(0.0, 100.0 - (ratio - 1.0) * 50.0), 2)
+    return round(min(100.0, max(0.0, 100.0 - (ratio - 1.0) * 50.0)), 2)
 
 
 def compute_spend_ratio(daily_spend: float, spend_30d_avg: float) -> float:
@@ -227,9 +227,9 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
 
     for src_col, lag_name in lag_cols:
         if src_col in df.columns:
-            series = df[src_col]
+            series = pd.to_numeric(df[src_col], errors='coerce')
             col_mean = float(series.mean()) if not series.isna().all() else 0.0
-            df[lag_name] = series.shift(1).fillna(col_mean)
+            df[lag_name] = series.shift(1).fillna(col_mean).astype(float)
 
     # Ensure mood_score_lag1 always exists (engine references it even when mood not tracked)
     if 'mood_score_lag1' not in df.columns:
@@ -239,5 +239,5 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def validate_min_data(df: pd.DataFrame) -> bool:
-    """Return True if there is enough data for any ML models to be meaningful (≥7 days)."""
-    return len(df) >= 7
+    """Return True if there is enough data for minimum ML models to be meaningful (≥14 days)."""
+    return len(df) >= MIN_DATA_POINTS

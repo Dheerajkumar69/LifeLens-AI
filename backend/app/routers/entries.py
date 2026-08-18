@@ -14,7 +14,7 @@ from app.services.entry_service import (
 )
 from app.utils.security import get_current_user
 from app.services.analytics_service import compute_and_store_features
-from app.cache.redis_client import invalidate_user_cache
+from app.cache.redis_client import invalidate_user_cache, get_redis_client
 
 import logging
 logger = logging.getLogger(__name__)
@@ -77,13 +77,13 @@ async def submit_entry(
     except Exception as e:
         logger.warning(f"Sync feature computation failed for {data.date}: {e}")
 
-    # Async: full ML pipeline — runs in Celery worker
-    try:
-        from app.tasks.ml_tasks import run_full_pipeline
-        run_full_pipeline.delay(user_id, str(data.date))
-    except Exception as e:
-        # Celery may not be running in dev — log and continue gracefully
-        logger.info(f"Celery task not dispatched (worker may be offline): {e}")
+    # Async: full ML pipeline — runs in Celery worker if broker is available
+    if get_redis_client():
+        try:
+            from app.tasks.ml_tasks import run_full_pipeline
+            run_full_pipeline.apply_async(args=[user_id, str(data.date)], retry=False)
+        except Exception as e:
+            logger.info(f"Celery task not dispatched: {e}")
 
     invalidate_user_cache(user_id)
     return {"entry_id": str(entry.id), "message": "Entry submitted successfully."}

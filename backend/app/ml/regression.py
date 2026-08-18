@@ -51,7 +51,7 @@ def train_regression_pipeline(df: pd.DataFrame, user_id: str) -> dict:
             max_depth=6,
             min_samples_leaf=3,
             random_state=42,
-            n_jobs=-1,
+            n_jobs=1,
         )),
     ])
 

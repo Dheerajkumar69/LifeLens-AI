@@ -41,3 +41,12 @@ htmlcov/
 
 # Jupyter
 .ipynb_checkpoints/
+
+# Celery runtime files — generated at runtime, should never be committed
+backend/celerybeat-schedule
+backend/celerybeat-schedule.db
+backend/celerybeat.pid
+
+# Frontend runtime logs / pid files
+.frontend.log
+.frontend.pid

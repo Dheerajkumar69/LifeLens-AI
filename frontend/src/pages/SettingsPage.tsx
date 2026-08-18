@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { useNavigate } from 'react-router-dom'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { User, Lock, Download, Trash2, CheckCircle, AlertCircle, Shield } from 'lucide-react'
@@ -21,10 +22,12 @@ const passwordSchema = z.object({
 type PasswordForm = z.infer<typeof passwordSchema>
 
 export default function SettingsPage() {
-  const { user } = useStore()
+  const { user, logout } = useStore()
+  const navigate = useNavigate()
   const [pwStatus, setPwStatus] = useState<'idle' | 'success' | 'error'>('idle')
   const [pwError, setPwError] = useState('')
   const [delConfirm, setDelConfirm] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [exporting, setExporting] = useState(false)
 
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<PasswordForm>({
@@ -66,7 +69,7 @@ export default function SettingsPage() {
       ]
       const rows = entries.map(e =>
         headers.map(h => {
-          const v = (e as Record<string, unknown>)[h]
+          const v = (e as unknown as Record<string, unknown>)[h]
           return v === null || v === undefined ? '' : String(v).replace(/,/g, ';')
         }).join(',')
       )
@@ -195,20 +198,36 @@ export default function SettingsPage() {
             Delete Account
           </button>
         ) : (
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-red-300">Are you sure? This is permanent.</span>
-            <button
-              onClick={() => setDelConfirm(false)}
-              className="text-sm text-slate-400 hover:text-white transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              className="text-sm text-red-400 font-semibold hover:text-red-300 transition-colors"
-              onClick={() => alert('Account deletion to be implemented in Phase 3.')}
-            >
-              Yes, delete everything
-            </button>
+          <div className="space-y-3">
+            <p className="text-sm text-red-300 font-medium">
+              ⚠️ This will permanently delete your account, all daily entries, insights, and ML data. There is no undo.
+            </p>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setDelConfirm(false)}
+                className="text-sm text-slate-400 hover:text-white transition-colors border border-slate-700 px-4 py-2 rounded-xl"
+              >
+                Cancel
+              </button>
+              <button
+                disabled={deleting}
+                className="text-sm text-white font-semibold bg-red-600 hover:bg-red-700 disabled:opacity-50 px-4 py-2 rounded-xl transition-colors"
+                onClick={async () => {
+                  setDeleting(true)
+                  try {
+                    await client.delete('/api/auth/me')
+                    logout()
+                    navigate('/login')
+                  } catch {
+                    setDelConfirm(false)
+                  } finally {
+                    setDeleting(false)
+                  }
+                }}
+              >
+                {deleting ? 'Deleting…' : 'Yes, permanently delete everything'}
+              </button>
+            </div>
           </div>
         )}
       </Card>

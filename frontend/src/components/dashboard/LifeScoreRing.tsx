@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, memo } from 'react'
 
 interface Props {
   lifeScore: number
@@ -33,7 +33,7 @@ function scoreColor(score: number) {
   return '#ef4444'
 }
 
-export default function LifeScoreRing({ lifeScore, components }: Props) {
+function LifeScoreRing({ lifeScore, components }: Props) {
   const [displayed, setDisplayed] = useState(0)
   const [mounted, setMounted]     = useState(false)
 
@@ -124,3 +124,5 @@ export default function LifeScoreRing({ lifeScore, components }: Props) {
     </div>
   )
 }
+
+export default memo(LifeScoreRing)

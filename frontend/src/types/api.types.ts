@@ -46,6 +46,15 @@ export interface LifeScoreComponents {
   mood_adjustment: number
 }
 
+export interface DailySummary {
+  what: string
+  why: string
+  action: string
+  severity: 'INFO' | 'WARNING' | 'CRITICAL'
+  insight_type: string
+  title: string
+}
+
 export interface DashboardResponse {
   today_date: string
   life_score: number
@@ -56,6 +65,10 @@ export interface DashboardResponse {
   trend_data: TrendDataPoint[]
   days_tracked: number
   is_data_sufficient_for_ml: boolean
+  daily_summary: DailySummary | null
+  data_maturity: string | null
+  data_maturity_label: string | null
+  days_until_next_tier: number | null
 }
 
 export interface InsightSummary {

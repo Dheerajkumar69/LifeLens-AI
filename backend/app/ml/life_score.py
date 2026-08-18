@@ -46,10 +46,10 @@ def compute_life_score(
 
     return {
         'life_score':               final,
-        'life_score_sleep':         round(sleep_score, 1),
-        'life_score_productivity':  round(productivity_score, 1),
-        'life_score_health':        round(health_score, 1),
-        'life_score_finance':       round(finance_score, 1),
+        'life_score_sleep':         round(sleep_score * WEIGHTS['sleep'], 1),
+        'life_score_productivity':  round(productivity_score * WEIGHTS['productivity'], 1),
+        'life_score_health':        round(health_score * WEIGHTS['health'], 1),
+        'life_score_finance':       round(finance_score * WEIGHTS['finance'], 1),
         'mood_adjustment':          round(mood_adj, 1),
         # For the UI formula display:
         'formula_display': (

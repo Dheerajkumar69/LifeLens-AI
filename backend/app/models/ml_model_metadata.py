@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from sqlalchemy import (
     String, Integer, Boolean, DateTime, Index,
-    ForeignKey, func, text
+    ForeignKey, func, text, JSON
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
@@ -28,8 +28,12 @@ class MLModelMetadata(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     n_samples: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    metrics: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
-    parameters: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    metrics: Mapped[dict | None] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
+    parameters: Mapped[dict | None] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"), nullable=True
+    )
     model_path: Mapped[str | None] = mapped_column(String(255), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 

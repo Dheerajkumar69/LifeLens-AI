@@ -8,9 +8,15 @@ import asyncio
 from app.database import Base
 from app.models import *  # noqa
 
+from app.config import get_settings
+
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
+
+settings = get_settings()
+if settings.DATABASE_URL:
+    config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
 
 target_metadata = Base.metadata
 

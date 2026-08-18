@@ -61,6 +61,9 @@ async def client(db: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
     app.dependency_overrides.clear()
 
 
+TEST_PASSWORD_HASH = hash_password("TestPass1!")
+
+
 @pytest_asyncio.fixture
 async def test_user(db: AsyncSession) -> User:
     """Create and commit a test user. Password is TestPass1!"""
@@ -68,7 +71,7 @@ async def test_user(db: AsyncSession) -> User:
         id=uuid.uuid4(),
         email="test@lifelens.ai",
         full_name="Test User",
-        password_hash=hash_password("TestPass1!"),   # FIX: field is password_hash not hashed_password
+        password_hash=TEST_PASSWORD_HASH,
         is_active=True,
     )
     db.add(user)

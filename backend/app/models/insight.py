@@ -3,7 +3,7 @@ from datetime import date, datetime
 from enum import Enum as PyEnum
 from sqlalchemy import (
     String, Text, Date, Boolean, DateTime,
-    ForeignKey, Index, func
+    ForeignKey, Index, func, JSON
 )
 # Use SQLAlchemy's Enum with native_enum=False so it works on both
 # PostgreSQL (as a real ENUM type) and SQLite (as VARCHAR in tests)
@@ -52,7 +52,9 @@ class Insight(Base):
 
     title:        Mapped[str]       = mapped_column(String(200), nullable=False)
     message:      Mapped[str]       = mapped_column(Text, nullable=False)
-    data_payload: Mapped[dict|None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    data_payload: Mapped[dict|None] = mapped_column(
+        JSON().with_variant(JSONB(none_as_null=True), "postgresql"), nullable=True
+    )
     is_read:      Mapped[bool]      = mapped_column(Boolean, default=False, nullable=False)
     created_at:   Mapped[datetime]  = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

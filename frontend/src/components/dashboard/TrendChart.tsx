@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, memo } from 'react'
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, Legend
@@ -17,7 +17,7 @@ const RANGE_OPTIONS = [
   { label: '90d', days: 90 },
 ]
 
-export default function TrendChart({ data, isLoading }: Props) {
+function TrendChart({ data, isLoading }: Props) {
   const [range, setRange] = useState(30)
 
   if (isLoading) {
@@ -126,3 +126,5 @@ export default function TrendChart({ data, isLoading }: Props) {
     </div>
   )
 }
+
+export default memo(TrendChart)
