@@ -9,13 +9,6 @@ export const useDashboard = () =>
     refetchOnWindowFocus: false,
   })
 
-export const useLifeScoreHistory = (days: number = 30) =>
-  useQuery({
-    queryKey: ['life-score-history', days],
-    queryFn: () => analyticsApi.getLifeScoreHistory(days),
-    staleTime: 60 * 60 * 1000,
-  })
-
 export const usePrediction = () =>
   useQuery({
     queryKey: ['prediction'],
@@ -30,9 +23,3 @@ export const useClusters = () =>
     staleTime: 12 * 60 * 60 * 1000,   // 12 hours
   })
 
-export const useInsights = (date?: string, severity?: string) =>
-  useQuery({
-    queryKey: ['insights', date, severity],
-    queryFn: () => analyticsApi.getInsights(date, severity),
-    staleTime: 30 * 60 * 1000,        // 30 minutes
-  })

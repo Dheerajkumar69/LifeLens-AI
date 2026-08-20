@@ -17,7 +17,6 @@ import uuid
 from datetime import date, datetime, timezone
 
 import pandas as pd
-from celery import shared_task
 from sqlalchemy import select, and_
 
 from app.tasks.celery_app import celery_app

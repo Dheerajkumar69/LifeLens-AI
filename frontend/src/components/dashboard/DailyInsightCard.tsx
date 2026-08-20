@@ -2,12 +2,8 @@ import { memo } from 'react'
 import { Sparkles, ArrowRight, Info, AlertTriangle, Flame } from 'lucide-react'
 import type { DailySummary } from '../../types/api.types'
 
-// Re-export for backward compatibility
-export type DailySummaryData = DailySummary
-
-
 interface Props {
-  summary: DailySummaryData | null | undefined
+  summary: DailySummary | null | undefined
   isLoading?: boolean
 }
 

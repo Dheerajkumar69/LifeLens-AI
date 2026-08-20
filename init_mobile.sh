@@ -49,7 +49,7 @@ ok "Cleaned"
 # ── 3. Initialize fresh React Native project ──────────────────────────────────
 header "Initializing React Native project (this takes ~2 min)"
 cd "$PROJECT_ROOT/mobile"
-npx react-native@0.76.7 init LifeLensApp \
+npx @react-native-community/cli init LifeLensApp \
   --title "LifeLens AI" \
   --skip-git-init \
   2>&1 | tail -20
