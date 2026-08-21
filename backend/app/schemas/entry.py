@@ -37,7 +37,7 @@ class DailyEntryCreate(BaseModel):
 
     @field_validator('social_media_hours')
     @classmethod
-    def social_media_not_exceed_screen(cls, v, info):
+    def social_media_not_exceed_screen(_cls, v, info):
         if v is not None and info.data.get('screen_time_hours') is not None:
             if v > info.data['screen_time_hours']:
                 raise ValueError('social_media_hours cannot exceed screen_time_hours')
@@ -45,7 +45,7 @@ class DailyEntryCreate(BaseModel):
 
     @field_validator('date')
     @classmethod
-    def date_not_in_future(cls, v):
+    def date_not_in_future(_cls, v):
         from datetime import date
         if v > date.today():
             raise ValueError('date cannot be in the future')

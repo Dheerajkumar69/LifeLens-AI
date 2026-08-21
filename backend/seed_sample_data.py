@@ -20,7 +20,6 @@ import asyncio
 import os
 import random
 import sys
-import math
 from datetime import date, timedelta
 
 # ── Bootstrap path ────────────────────────────────────────────────────────────

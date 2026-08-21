@@ -38,7 +38,7 @@ export interface DailyEntry extends DailyEntryCreate {
   created_at: string
 }
 
-export interface LifeScoreComponents {
+interface LifeScoreComponents {
   sleep: number
   productivity: number
   health: number
