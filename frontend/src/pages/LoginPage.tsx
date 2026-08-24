@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { authApi } from '../api/auth'
 import useStore from '../store/useStore'
-import { Activity, Eye, EyeOff, KeyRound, ArrowLeft } from 'lucide-react'
+import { Activity, Eye, EyeOff, KeyRound, ArrowLeft, Sparkles } from 'lucide-react'
 
 type View = 'login' | 'register' | 'forgot' | 'reset'
 
@@ -24,11 +24,28 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
   const [loading, setLoading] = useState(false)
+  const [showDemoFallback, setShowDemoFallback] = useState(false)
 
-  const { setToken, setUser } = useStore()
+  const { setToken, setUser, setDemoMode } = useStore()
   const navigate = useNavigate()
 
-  const clearMessages = () => { setError(''); setInfo('') }
+  const clearMessages = () => {
+    setError('')
+    setInfo('')
+    setShowDemoFallback(false)
+  }
+
+  // ── Enter Demo Mode ──────────────────────────────────────────────────
+  const handleEnterDemo = () => {
+    setDemoMode(true)
+    setToken('mock-demo-jwt-token-lifelens')
+    setUser({
+      id: 'demo-user-123',
+      email: 'demo@lifelens.ai',
+      name: 'Demo User',
+    })
+    navigate('/')
+  }
 
   // ── Login / Register ──────────────────────────────────────────────────
   const handleSubmit = async (e: React.FormEvent) => {
@@ -42,13 +59,20 @@ export default function LoginPage() {
       } else {
         tokenRes = await authApi.login(email, password)
       }
+      setDemoMode(false)
       setToken(tokenRes.access_token)
       const user = await authApi.getMe()
       setUser({ id: user.id, email: user.email, name: user.full_name || user.email })
       navigate('/')
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { detail?: string } } }
-      setError(axiosErr.response?.data?.detail || 'Something went wrong. Please try again.')
+      const axiosErr = err as { response?: { data?: { detail?: string } }; message?: string }
+      const detail = axiosErr.response?.data?.detail
+      if (detail) {
+        setError(detail)
+      } else {
+        setError('Backend API is currently offline or unreachable.')
+        setShowDemoFallback(true)
+      }
     } finally {
       setLoading(false)
     }
@@ -62,7 +86,6 @@ export default function LoginPage() {
     try {
       const res = await authApi.forgotPassword(resetEmail)
       if (res.reset_token) {
-        // Dev mode — token returned directly
         setResetToken(res.reset_token)
         setInfo('Reset token generated. Enter it below along with your new password.')
         setView('reset')
@@ -142,10 +165,38 @@ export default function LoginPage() {
 
           <h2 className="text-xl font-semibold text-white mb-6">{title}</h2>
 
+          {/* Quick Demo Bypass Button on Login Screen */}
+          {view === 'login' && (
+            <div className="mb-6">
+              <button
+                type="button"
+                onClick={handleEnterDemo}
+                className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl font-medium text-sm text-white bg-gradient-to-r from-teal-500/20 via-blue-500/20 to-indigo-500/20 hover:from-teal-500/30 hover:via-blue-500/30 hover:to-indigo-500/30 border border-teal-500/40 hover:border-teal-400 transition-all shadow-lg shadow-teal-500/10 group"
+              >
+                <Sparkles className="w-4 h-4 text-teal-400 group-hover:scale-110 transition-transform" />
+                <span>Explore Live Demo (Bypass Login)</span>
+              </button>
+              <div className="relative flex py-4 items-center">
+                <div className="flex-grow border-t border-slate-800"></div>
+                <span className="flex-shrink mx-4 text-xs uppercase text-slate-500 tracking-wider">or sign in with credentials</span>
+                <div className="flex-grow border-t border-slate-800"></div>
+              </div>
+            </div>
+          )}
+
           {/* Error / Info banners */}
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-300 text-sm">
-              {error}
+              <p>{error}</p>
+              {showDemoFallback && (
+                <button
+                  type="button"
+                  onClick={handleEnterDemo}
+                  className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-medium text-teal-300 hover:text-teal-200 underline"
+                >
+                  <Sparkles className="w-3.5 h-3.5" /> Launch Demo Account directly
+                </button>
+              )}
             </div>
           )}
           {info && (

@@ -60,9 +60,16 @@ export default function Layout() {
         <div className="p-4 border-t border-slate-800">
           <div className="flex items-center justify-between">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-slate-300 truncate">
-                {user?.name || user?.email || 'User'}
-              </p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-medium text-slate-300 truncate">
+                  {user?.name || user?.email || 'User'}
+                </p>
+                {useStore.getState().isDemoMode && (
+                  <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-400 border border-teal-500/30">
+                    Demo
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-slate-500 truncate">{user?.email}</p>
             </div>
             <button

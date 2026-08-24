@@ -11,10 +11,12 @@ interface User {
 interface AppState {
   user: User | null
   accessToken: string | null
+  isDemoMode: boolean
   dateRange: { start: Date; end: Date }
   sidebarOpen: boolean
   setUser: (user: User | null) => void
   setToken: (token: string | null) => void
+  setDemoMode: (isDemo: boolean) => void
   setDateRange: (range: { start: Date; end: Date }) => void
   setSidebarOpen: (open: boolean) => void
   logout: () => void
@@ -30,13 +32,15 @@ const useStore = create<AppState>()(
     (set) => ({
       user: null,
       accessToken: null,
+      isDemoMode: false,
       dateRange: defaultDateRange(),
       sidebarOpen: true,
       setUser: (user) => set({ user }),
       setToken: (accessToken) => set({ accessToken }),
+      setDemoMode: (isDemoMode) => set({ isDemoMode }),
       setDateRange: (dateRange) => set({ dateRange }),
       setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
-      logout: () => set({ user: null, accessToken: null }),
+      logout: () => set({ user: null, accessToken: null, isDemoMode: false }),
     }),
     {
       name: 'lifelens-store',
@@ -44,6 +48,7 @@ const useStore = create<AppState>()(
       partialize: (state) => ({
         user: state.user,
         accessToken: state.accessToken,
+        isDemoMode: state.isDemoMode,
       }),
     }
   )
